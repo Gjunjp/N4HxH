@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>500金句 - 獵人名言篇</title>
+    <!-- 引入 Tailwind CSS 處理樣式 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 React 與 Babel 以支援組件化語法 -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body { background-color: #f3f4f6; }
+        
+        /* 網頁預覽版面設定 (固定比例字卡) */
+        .a4-landscape {
+            width: 297mm;
+            height: 209.5mm;
+            background: white;
+            margin: 0 auto;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.15), 0 10px 10px -5px rgba(0,0,0,0.04);
+            overflow: hidden;
+            box-sizing: border-box;
+            padding: 16mm 20mm;
+            position: relative;
+            border-radius: 16px;
+        }
+
+        /* 翻頁動畫 */
+        @keyframes flipIn {
+            0% { transform: perspective(1500px) rotateY(15deg); opacity: 0; }
+            100% { transform: perspective(1500px) rotateY(0); opacity: 1; }
+        }
+        .page-flip-anim {
+            animation: flipIn 0.4s ease-out forwards;
+            transform-origin: center right;
+        }
+
+        /* 背景 Emoji 浮水印 */
+        .bg-emoji {
+            position: absolute;
+            user-select: none;
+            opacity: 0.12;
+            font-size: 4rem;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* 隱藏捲軸 */
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="text-gray-900 font-sans font-bold flex items-center justify-center min-h-screen py-10">
+    <div id="root" class="w-full"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // === 資料集：80句獵人名言 (N5-N4程度) + N4/N3延伸單字 ===
+        const sentences = [
+            // 【小傑篇：純粹與狂氣、尋找父親、對夥伴的信任】
+            { id: 1, jp: "ハンターになりたいです", cn: "我想成為獵人", v: { w: "なる", m: "成為", ej: "立派[りっぱ]なハンターになります。", ec: "我會成為優秀的獵人。", extW: "目指[めざ]す", extM: "以...為目標", extEj: "プロのハンターを目指[めざ]します。", extEc: "以成為職業獵人為目標。" }, g: { p: "〜になりたい", m: "想成為...", ej: "医者[いしゃ]になりたいです。", ec: "我想當醫生。" } },
+            { id: 2, jp: "お父[とう]さんに会[あ]いたいです", cn: "我想見爸爸", v: { w: "会[あ]う", m: "見面", ej: "ジンに会[あ]いたいです。", ec: "我想見金。", extW: "探[さが]す", extM: "尋找", extEj: "父親[ちちおや]の手がかりを探[さが]します。", extEc: "尋找父親的線索。" }, g: { p: "〜に会[あ]う", m: "和(人)見面", ej: "友達[ともだち]に会[あ]います。", ec: "和朋友見面。" } },
+            { id: 3, jp: "キルアは僕[ぼく]の友達[ともだち]です", cn: "奇犽是我的朋友", v: { w: "友達[ともだち]", m: "朋友", ej: "大切[たいせつ]な友達[ともだち]です。", ec: "是重要的朋友。", extW: "親友[しんゆう]", extM: "摰友", extEj: "彼[かれ]は僕[ぼく]の親友[しんゆう]です。", extEc: "他是我的摰友。" }, g: { p: "AはBです", m: "A是B", ej: "これらは僕[ぼく]の仲間[なかま]です。", ec: "這些是我的同伴。" } },
+            { id: 4, jp: "絶対[ぜったい]に諦[あきら]めません", cn: "我絕對不會放棄", v: { w: "絶対[ぜったい]に", m: "絕對", ej: "絶対[ぜったい]に負[ま]けません。", ec: "絕對不會輸。", extW: "決意[けつい]", extM: "決心", extEj: "固[かた]い決意[けつい]を持[も]っています。", extEc: "抱持著堅定的決心。" }, g: { p: "〜ません", m: "不...(否定)", ej: "逃[に]げません。", ec: "我不會逃跑。" } },
+            { id: 5, jp: "道[みち]を教[おし]えてください", cn: "請告訴我路", v: { w: "教[おし]える", m: "教、告訴", ej: "念[ねん]の使い方[つかかた]を教[おし]えてください。", ec: "請教我念的用法。", extW: "案内[あんない]", extM: "引導、帶路", extEj: "試験[しけん]会場[かいじょう]へ案内[あんない]します。", extEc: "帶路前往考試會場。" }, g: { p: "〜てください", m: "請...", ej: "見[み]せてください。", ec: "請給我看。" } },
+            { id: 6, jp: "カイトを助[たす]けます", cn: "我要救凱特", v: { w: "助[たす]ける", m: "幫助、拯救", ej: "仲間[なかま]を助[たす]けに行[い]きます。", ec: "去救同伴。", extW: "救出[きゅうしゅつ]", extM: "救出", extEj: "人質[ひとじち]を救出[きゅうしゅつ]しました。", extEc: "救出了人質。" }, g: { p: "動詞ます形", m: "表達意志", ej: "僕[ぼく]がやります。", ec: "我來做。" } },
+            { id: 7, jp: "もうこれで終[お]わってもいいです", cn: "我不在乎就這樣結束", v: { w: "終[お]わる", m: "結束", ej: "戦[たたか]いが終[お]わりました。", ec: "戰鬥結束了。", extW: "覚悟[かくご]", extM: "覺悟", extEj: "死[し]ぬ覚悟[かくご]はできています。", extEc: "我已經做好了死的覺悟。" }, g: { p: "〜てもいい", m: "即使...也沒關係", ej: "命[いのち]がなくなってもいいです。", ec: "即使失去生命也無所謂。" } },
+            { id: 8, jp: "お前[まえ]を許[ゆる]さない", cn: "我不會原諒你", v: { w: "許[ゆる]す", m: "原諒", ej: "嘘[うそ]を許[ゆる]しません。", ec: "不原諒謊言。", extW: "憎[にく]しみ", extM: "憎恨", extEj: "憎[にく]しみが消[き]えません。", extEc: "憎恨無法消失。" }, g: { p: "〜ない", m: "不...(常體)", ej: "忘[わす]れない。", ec: "我不會忘記。" } },
+            { id: 9, jp: "一緒[いっしょ]に行[い]きましょう", cn: "我們一起走吧", v: { w: "一緒[いっしょ]に", m: "一起", ej: "一緒[いっしょ]に試験[しけん]を受[う]けます。", ec: "一起參加考試。", extW: "同行[どうこう]", extM: "同行", extEj: "彼[かれ]と同行[どうこう]します。", extEc: "我和他同行。" }, g: { p: "〜ましょう", m: "一起...吧(勸誘)", ej: "ご飯[はん]を食[た]べましょう。", ec: "一起吃飯吧。" } },
+            { id: 10, jp: "キルアにありがとうって伝[つた]えて", cn: "幫我跟奇犽說聲謝謝", v: { w: "伝[つた]える", m: "傳達", ej: "気持[きも]ちを伝[つた]えます。", ec: "傳達心情。", extW: "感謝[かんしゃ]", extM: "感謝", extEj: "彼[かれ]に感謝[かんしゃ]しています。", extEc: "我很感謝他。" }, g: { p: "〜って伝[つた]える", m: "傳達說...", ej: "よろしくって伝[つた]えて。", ec: "幫我問好。" } },
+            { id: 11, jp: "僕[ぼく]は強[つよ]くなりたいです", cn: "我想變強", v: { w: "強[つよ]い", m: "強大的", ej: "敵[てき]はとても強[つよ]いです。", ec: "敵人非常強。", extW: "鍛[きた]える", extM: "鍛鍊", extEj: "体[からだ]を鍛[きた]えます。", extEc: "鍛鍊身體。" }, g: { p: "形容詞＋なる", m: "變得...", ej: "暗[くら]くなりました。", ec: "變暗了。" } },
+            { id: 12, jp: "釣[つ]り竿[ざお]は僕[ぼく]の武器[ぶき]です", cn: "釣竿是我的武器", v: { w: "武器[ぶき]", m: "武器", ej: "武器[ぶき]を持[も]って戦[たたか]います。", ec: "拿著武器戰鬥。", extW: "装備[そうび]", extM: "裝備", extEj: "装備[そうび]を整[ととの]えます。", extEc: "整理裝備。" }, g: { p: "AはBです", m: "A是B", ej: "これは僕[ぼく]のカードです。", ec: "這是我的卡片。" } },
+            
+            // 【奇犽篇：暗殺者的束縛、與小傑的羈絆、守護阿路加】
+            { id: 13, jp: "暗殺者[あんさつしゃ]になりたくない", cn: "我不想當暗殺者", v: { w: "暗殺者[あんさつしゃ]", m: "暗殺者", ej: "家族[かぞく]はみんな暗殺者[あんさつしゃ]です。", ec: "家人全都是暗殺者。", extW: "家業[かぎょう]", extM: "家族事業", extEj: "家業[かぎょう]を継[つ]ぎたくないです。", extEc: "我不想繼承家業。" }, g: { p: "〜たくない", m: "不想...", ej: "人[ひと]を殺[ころ]したくないです。", ec: "我不想殺人。" } },
+            { id: 14, jp: "ゴンは光[ひかり]ですね", cn: "小傑是光呢", v: { w: "光[ひかり]", m: "光", ej: "暗闇[くらやみ]の中[なか]に光[ひかり]が見[み]えました。", ec: "在黑暗中看見了光。", extW: "眩[まぶ]しい", extM: "耀眼的", extEj: "君[きみ]は眩[まぶ]しいくらいだ。", extEc: "你耀眼得讓人睜不開眼。" }, g: { p: "〜ね", m: "尋求認同、感嘆", ej: "彼[かれ]は優[やさ]しいですね。", ec: "他很溫柔呢。" } },
+            { id: 15, jp: "アルカは僕[ぼく]が守[まも]ります", cn: "阿路加由我來守護", v: { w: "守[まも]る", m: "守護", ej: "妹[いもうと]を守[まも]ります。", ec: "守護妹妹。", extW: "保護[ほご]", extM: "保護", extEj: "子供[こども]を保護[ほご]します。", extEc: "保護孩子。" }, g: { p: "名詞が動詞", m: "強調主語", ej: "僕[ぼく]が行[い]きます。", ec: "由我去。" } },
+            { id: 16, jp: "逃[に]げちゃダメだ", cn: "不可以逃跑", v: { w: "逃[に]げる", m: "逃跑", ej: "強[つよ]い敵[てき]から逃[に]げます。", ec: "從強敵面前逃跑。", extW: "直面[ちょくめん]", extM: "面對", extEj: "恐怖[きょうふ]に直面[ちょくめん]します。", extEc: "面對恐懼。" }, g: { p: "〜てはダメだ", m: "不可以...(禁止)", ej: "負[ま]けてはダメだ。", ec: "不可以輸。" } },
+            { id: 17, jp: "兄貴[あにき]が怖[こわ]いです", cn: "我哥哥很可怕", v: { w: "兄貴[あにき]", m: "哥哥(親暱/粗魯)", ej: "兄貴[あにき]に怒[おこ]られました。", ec: "被哥哥罵了。", extW: "支配[しはい]", extM: "支配、控制", extEj: "兄[あに]の支配[しはい]から逃[ぬ]け出[だ]します。", extEc: "逃出哥哥的支配。" }, g: { p: "形容詞です", m: "描述情感", ej: "この仕事[しごと]は危[あぶ]ないです。", ec: "這份工作很危險。" } },
+            { id: 18, jp: "頭[あたま]の針[はり]を抜[ぬ]きました", cn: "我拔掉了頭上的針", v: { w: "抜[ぬ]く", m: "拔出", ej: "剣[けん]を抜[ぬ]きました。", ec: "拔出了劍。", extW: "解放[かいほう]", extM: "解放", extEj: "呪縛[じゅばく]から解放[かいほう]されました。", extEc: "從束縛中被解放了。" }, g: { p: "動詞ました", m: "過去式", ej: "罠[わな]に気[き]づきました。", ec: "注意到陷阱了。" } },
+            { id: 19, jp: "ヨーヨーで攻撃[こうげき]します", cn: "我用溜溜球攻擊", v: { w: "攻撃[こうげき]", m: "攻擊", ej: "敵[てき]を攻撃[こうげき]します。", ec: "攻擊敵人。", extW: "雷[かみなり]", extM: "雷電", extEj: "雷[かみなり]のオーラを使[つか]います。", extEc: "使用雷電的氣。" }, g: { p: "〜で", m: "使用(工具)", ej: "電気[でんき]で倒[たお]します。", ec: "用電打倒他。" } },
+            { id: 20, jp: "僕[ぼく]は弱[よわ]くないです", cn: "我不弱", v: { w: "弱[よわ]い", m: "弱的", ej: "体[からだ]が弱[よわ]いです。", ec: "身體很虛弱。", extW: "克服[こくふく]", extM: "克服", extEj: "自分[じぶん]の弱[よわ]さを克服[こくふく]します。", extEc: "克服自己的軟弱。" }, g: { p: "形容詞くない", m: "不...", ej: "痛[いた]くないです。", ec: "不會痛。" } },
+            { id: 21, jp: "次[つぎ]は僕[ぼく]の番[ばん]です", cn: "接下來輪到我了", v: { w: "番[ばん]", m: "輪次", ej: "次[つぎ]は君[きみ]の番[ばん]だよ。", ec: "接下來換你了喔。", extW: "交代[こうたい]", extM: "交替", extEj: "疲[つか]れたので交代[こうたい]します。", extEc: "因為累了所以交替。" }, g: { p: "次[つぎ]は〜です", m: "下一個是...", ej: "次[つぎ]の試合[しあい]は明日[あす]です。", ec: "下一場比賽是明天。" } },
+            { id: 22, jp: "友達[ともだち]を見捨[みす]てません", cn: "我不會見死不救(拋棄朋友)", v: { w: "見捨[みす]てる", m: "拋棄、見死不救", ej: "仲間[なかま]を見捨[みす]てない。", ec: "不拋棄同伴。", extW: "裏切[うらぎ]る", extM: "背叛", extEj: "友達[ともだち]を決[けっ]して裏切[うらぎ]りません。", extEc: "絕對不會背叛朋友。" }, g: { p: "〜ません", m: "不...", ej: "逃[に]げません。", ec: "我不逃。" } },
+            { id: 23, jp: "約束[やくそく]を守[まも]ってください", cn: "請遵守約定", v: { w: "約束[やくそく]", m: "約定", ej: "約束[やくそく]を破[やぶ]りました。", ec: "打破了約定。", extW: "信頼[しんらい]", extM: "信賴", extEj: "彼[かれ]の言葉[ことば]を信頼[しんらい]します。", extEc: "信賴他的話。" }, g: { p: "〜てください", m: "請...", ej: "ここで待[ま]ってください。", ec: "請在這裡等。" } },
+            { id: 24, jp: "僕[ぼく]が殺[ころ]します", cn: "我來殺", v: { w: "殺[ころ]す", m: "殺", ej: "虫[むし]を殺[ころ]しました。", ec: "殺了蟲子。", extW: "冷酷[れいこく]", extM: "冷酷", extEj: "冷酷[れいこく]な顔[かお]をしています。", extEc: "擺出冷酷的表情。" }, g: { p: "名詞が＋動詞", m: "強調由誰來做", ej: "僕[ぼく]が行[い]きます。", ec: "我去。" } },
+
+            // 【酷拉皮卡篇：復仇、幻影旅團、緋紅之眼、鎖鏈】
+            { id: 25, jp: "蜘蛛[くも]を捕[つか]まえます", cn: "我要抓住蜘蛛", v: { w: "捕[つか]まえる", m: "抓住", ej: "泥棒[どろぼう]を捕[つか]まえます。", ec: "抓住小偷。", extW: "追跡[ついせき]", extM: "追蹤", extEj: "敵[てき]の足跡[あしあと]を追跡[ついせき]します。", extEc: "追蹤敵人的足跡。" }, g: { p: "〜を捕[つか]まえる", m: "把...抓住", ej: "犯人[はんにん]を捕[つか]まえました。", ec: "抓住了犯人。" } },
+            { id: 26, jp: "仲間[なかま]を傷[きず]つけないで", cn: "不要傷害我的同伴", v: { w: "傷[きず]つける", m: "傷害", ej: "人[ひと]の心[こころ]を傷[きず]つけます。", ec: "傷害別人的心。", extW: "危害[きがい]", extM: "危害", extEj: "仲間[なかま]に危害[きがい]を加[くわ]えるな。", extEc: "不准對同伴施加危害。" }, g: { p: "〜ないで", m: "請不要...", ej: "見[み]ないで。", ec: "不要看。" } },
+            { id: 27, jp: "緋[ひ]の眼[め]を探[さが]しています", cn: "我正在尋找緋紅之眼", v: { w: "探[さが]す", m: "尋找", ej: "仕事[しごと]を探[さが]しています。", ec: "正在找工作。", extW: "奪還[だっかん]", extM: "奪回", extEj: "奪[うば]われた眼[め]を奪還[だっかん]します。", extEc: "奪回被搶走的眼睛。" }, g: { p: "〜ている", m: "正在...", ej: "犯人[はんにん]を追[お]っています。", ec: "正在追捕犯人。" } },
+            { id: 28, jp: "鎖[くさり]で縛[しば]ります", cn: "我用鎖鏈綁住", v: { w: "縛[しば]る", m: "綁", ej: "ロープで手[て]を縛[しば]ります。", ec: "用繩子綁住手。", extW: "拘束[こうそく]", extM: "拘束、限制", extEj: "敵[てき]の動[うご]きを拘束[こうそく]します。", extEc: "限制敵人的行動。" }, g: { p: "〜で", m: "用(工具)", ej: "念[ねん]で戦[たたか]います。", ec: "用念戰鬥。" } },
+            { id: 29, jp: "死[し]は全[まった]く怖[こわ]くないです", cn: "我完全不怕死", v: { w: "怖[こわ]い", m: "可怕、害怕", ej: "お化[ば]けが怖[こわ]いです。", ec: "害怕鬼。", extW: "恐[おそ]れる", extM: "畏懼", extEj: "失敗[しっぱい]を恐[おそ]れません。", extEc: "不畏懼失敗。" }, g: { p: "全[まった]く〜ない", m: "完全不...", ej: "全[まった]くわかりません。", ec: "完全不懂。" } },
+            { id: 30, jp: "怒[いか]りが消[き]えるのが怖[こわ]いです", cn: "我害怕怒氣會消失", v: { w: "消[き]える", m: "消失", ej: "火[ひ]が消[き]えました。", ec: "火熄滅了。", extW: "風化[ふうか]", extM: "風化、被遺忘", extEj: "記憶[きおく]が風化[ふうか]するのを恐[おそ]れます。", extEc: "害怕記憶被遺忘。" }, g: { p: "〜のが怖[こわ]い", m: "害怕做某事/某事發生", ej: "一人[ひとり]になるのが怖[こわ]いです。", ec: "害怕變成一個人。" } },
+            { id: 31, jp: "一人[ひとり]で十分[じゅうぶん]です", cn: "我一個人就夠了", v: { w: "十分[じゅうぶん]", m: "足夠", ej: "時間[じかん]は十分[じゅうぶん]あります。", ec: "時間很充足。", extW: "孤独[こどく]", extM: "孤獨", extEj: "孤独[こどく]な戦[たたか]いを続[つづ]けます。", extEc: "繼續孤獨的戰鬥。" }, g: { p: "〜で十分[じゅうぶん]です", m: "用...就夠了", ej: "水[みず]だけで十分[じゅうぶん]です。", ec: "只要有水就夠了。" } },
+            { id: 32, jp: "ルールを守[まも]ってください", cn: "請遵守規則", v: { w: "ルール", m: "規則", ej: "ゲームのルールを説明[せつめい]します。", ec: "說明遊戲規則。", extW: "制約[せいやく]", extM: "制約", extEj: "重[おも]い制約[せいやく]を誓[ちか]いました。", extEc: "立下了沉重的制約。" }, g: { p: "〜を守[まも]る", m: "遵守...", ej: "時間[じかん]を守[まも]ってください。", ec: "請遵守時間。" } },
+            { id: 33, jp: "嘘[うそ]は嫌[きら]いです", cn: "我討厭謊言", v: { w: "嘘[うそ]", m: "謊言", ej: "彼[かれ]は嘘[うそ]をつきました。", ec: "他說了謊。", extW: "軽蔑[けいべつ]", extM: "輕蔑", extEj: "嘘[うそ]つきを軽蔑[けいべつ]します。", extEc: "我輕蔑說謊的人。" }, g: { p: "名詞＋は嫌[きら]いです", m: "討厭...", ej: "クモは嫌[きら]いです。", ec: "我討厭蜘蛛。" } },
+            { id: 34, jp: "心[こころ]の声[こえ]を聞[き]きます", cn: "我聆聽內心的聲音", v: { w: "声[こえ]", m: "聲音", ej: "大[おお]きな声[こえ]で叫[さけ]びます。", ec: "大聲呼喊。", extW: "鼓動[こどう]", extM: "心跳聲", extEj: "心臓[しんぞう]の鼓動[こどう]が聞[き]こえます。", extEc: "聽見心臟的跳動聲。" }, g: { p: "〜を聞[き]く", m: "聽...", ej: "話[はなし]を聞[き]いてください。", ec: "請聽我說。" } },
+            { id: 35, jp: "誇[ほこ]りを忘[わす]れません", cn: "我不會忘記驕傲(榮耀)", v: { w: "誇[ほこ]り", m: "驕傲、榮耀", ej: "一族[いちぞく]の誇[ほこ]りです。", ec: "是一族的驕傲。", extW: "自尊心[じそんしん]", extM: "自尊心", extEj: "高[たか]い自尊心[じそんしん]を持[も]っています。", extEc: "擁有很高的自尊心。" }, g: { p: "〜を忘[わす]れない", m: "不忘記...", ej: "この日[ひ]を忘[わす]れません。", ec: "我不會忘記這一天。" } },
+            { id: 36, jp: "命[いのち]を懸[か]けます", cn: "我賭上性命", v: { w: "懸[か]ける", m: "賭上、懸掛", ej: "勝負[しょうぶ]にお金[かね]を懸[か]けます。", ec: "在比賽中賭上錢。", extW: "覚悟[かくご]", extM: "覺悟", extEj: "死[し]ぬ覚悟[かくご]です。", extEc: "做好了死的覺悟。" }, g: { p: "〜を懸[か]ける", m: "賭上...", ej: "全てを懸[か]けます。", ec: "我賭上一切。" } },
+
+            // 【雷歐力篇：金錢、醫生、守護夥伴、義氣】
+            { id: 37, jp: "お金[かね]が欲[ほ]しいです", cn: "我想要錢", v: { w: "欲[ほ]しい", m: "想要的", ej: "新[あたら]しい車[くるま]が欲[ほ]しいです。", ec: "我想要新車。", extW: "財産[ざいさん]", extM: "財產", extEj: "莫大[ばくだい]な財産[ざいさん]を手[て]に入[い]れました。", extEc: "得到了龐大的財產。" }, g: { p: "〜が欲[ほ]しい", m: "想要...", ej: "友達[ともだち]が欲[ほ]しいです。", ec: "我想要朋友。" } },
+            { id: 38, jp: "医者[いしゃ]になりたいです", cn: "我想當醫生", v: { w: "医者[いしゃ]", m: "醫生", ej: "病気[びょうき]を治[なお]す医者[いしゃ]になります。", ec: "成為治病的醫生。", extW: "治療[ちりょう]", extM: "治療", extEj: "怪我[けが]を治療[ちりょう]します。", extEc: "治療傷口。" }, g: { p: "〜になりたい", m: "想成為...", ej: "ハンターになりたいです。", ec: "我想當獵人。" } },
+            { id: 39, jp: "友達[ともだち]を助[たす]けたいです", cn: "我想幫助朋友", v: { w: "助[たす]ける", m: "幫助", ej: "貧[まず]しい人[ひと]を助[たす]けます。", ec: "幫助窮人。", extW: "支援[しえん]", extM: "支援", extEj: "仲間[なかま]を後方[こうほう]から支援[しえん]します。", extEc: "從後方支援同伴。" }, g: { p: "〜たい", m: "想...", ej: "一緒[いっしょ]に行[い]きたいです。", ec: "我想一起去。" } },
+            { id: 40, jp: "ゴンに謝[あやま]ってください", cn: "請向小傑道歉", v: { w: "謝[あやま]る", m: "道歉", ej: "悪[わる]いことをしたら謝[あやま]ります。", ec: "做錯事就要道歉。", extW: "反省[はんせい]", extM: "反省", extEj: "自分[じぶん]の行動[こうどう]を反省[はんせい]します。", extEc: "反省自己的行為。" }, g: { p: "人＋に謝[あやま]る", m: "向...道歉", ej: "先生[せんせい]に謝[あやま]ってください。", ec: "請向老師道歉。" } },
+            { id: 41, jp: "仲間[なかま]が一番[いちばん]大切[たいせつ]です", cn: "夥伴是最重要的", v: { w: "大切[たいせつ]", m: "重要的", ej: "命[いのち]は大切[たいせつ]です。", ec: "生命是重要的。", extW: "優先[ゆうせん]", extM: "優先", extEj: "仲間[なかま]の命[いのち]を優先[ゆうせん]します。", extEc: "優先考慮同伴的性命。" }, g: { p: "一番[いちばん]〜", m: "最...", ej: "一番[いちばん]強[つよ]い人[ひと]です。", ec: "是最強的人。" } },
+            { id: 42, jp: "ジンを殴[なぐ]りました", cn: "我揍了金", v: { w: "殴[なぐ]る", m: "揍、打", ej: "怒[おこ]って壁[かべ]を殴[なぐ]りました。", ec: "生氣地揍了牆壁。", extW: "激怒[げきど]", extM: "激怒", extEj: "彼[かれ]の言葉[ことば]に激怒[げきど]しました。", extEc: "對他的話感到激怒。" }, g: { p: "動詞ました", m: "過去式", ej: "顔[かお]を殴[なぐ]りました。", ec: "揍了臉。" } },
+            { id: 43, jp: "僕[ぼく]は嘘[うそ]を言[い]いません", cn: "我不會說謊", v: { w: "言[い]う", m: "說", ej: "本当[ほんとう]のことを言[い]います。", ec: "說實話。", extW: "誠実[せいじつ]", extM: "誠實", extEj: "彼[かれ]は誠実[せいじつ]な人[ひと]です。", extEc: "他是個誠實的人。" }, g: { p: "〜を言[い]わない", m: "不說...", ej: "悪口[わるぐち]を言[い]いません。", ec: "我不說壞話。" } },
+            { id: 44, jp: "このカバンは重[おも]いです", cn: "這個包包很重", v: { w: "重[おも]い", m: "重的", ej: "荷物[にもつ]が重[おも]いです。", ec: "行李很重。", extW: "負担[ふたん]", extM: "負擔", extEj: "費用[ひよう]を負担[ふたん]します。", extEc: "負擔費用。" }, g: { p: "形容詞です", m: "狀態描述", ej: "医療[いりょう]費[ひ]は高[たか]いです。", ec: "醫療費很高。" } },
+            { id: 45, jp: "手術[しゅじゅつ]代[だい]は無料[むりょう]です", cn: "手術費是免費的", v: { w: "無料[むりょう]", m: "免費", ej: "この薬[くすり]は無料[むりょう]です。", ec: "這個藥是免費的。", extW: "費用[ひよう]", extM: "費用", extEj: "莫大[ばくだい]な費用[ひよう]がかかります。", extEc: "要花費龐大的費用。" }, g: { p: "名詞は名詞です", m: "A是B", ej: "診察[しんさつ]は無料[むりょう]です。", ec: "看診是免費的。" } },
+            { id: 46, jp: "俺[おれ]は絶対[ぜったい]に医者[いしゃ]になる", cn: "我絕對要成為醫生", v: { w: "絶対[ぜったい]に", m: "絕對", ej: "絶対[ぜったい]に合格[ごうかく]します。", ec: "我絕對會及格。", extW: "誓[ちか]い", extM: "誓言", extEj: "友[とも]との誓[ちか]いを守[まも]ります。", extEc: "遵守和朋友的誓言。" }, g: { p: "〜になる (常體)", m: "強烈意志", ej: "金持[かねも]ちになる。", ec: "我要變成有錢人。" } },
+
+            // 【西索篇：強敵、戰鬥狂、魔術師、玩具】
+            { id: 47, jp: "強[つよ]い人[ひと]と戦[たたか]いたいです", cn: "我想和強大的人戰鬥", v: { w: "戦[たたか]う", m: "戰鬥", ej: "強敵[きょうてき]と戦[たたか]います。", ec: "和強敵戰鬥。", extW: "勝負[しょうぶ]", extM: "勝負", extEj: "勝負[しょうぶ]を決[き]めましょう。", extEc: "來一決勝負吧。" }, g: { p: "〜と戦[たたか]う", m: "和...戰鬥", ej: "ゴンと戦[たたか]いたいです。", ec: "我想和小傑戰鬥。" } },
+            { id: 48, jp: "嘘[うそ]つきは好[す]きですか", cn: "你喜歡騙子嗎？", v: { w: "嘘[うそ]つき", m: "騙子", ej: "彼[かれ]は嘘[うそ]つきです。", ec: "他是個騙子。", extW: "変化系[へんかけい]", extM: "變化系", extEj: "変化系[へんかけい]は気[き]まぐれです。", extEc: "變化系的人很善變。" }, g: { p: "名詞は好[す]きですか", m: "你喜歡...嗎？", ej: "マジックは好[す]きですか。", ec: "你喜歡魔術嗎？" } },
+            { id: 49, jp: "トランプで遊[あそ]びましょう", cn: "我們來玩撲克牌吧", v: { w: "遊[あそ]ぶ", m: "玩", ej: "子供[こども]と遊[あそ]びます。", ec: "和小孩玩。", extW: "玩具[おもちゃ]", extM: "玩具", extEj: "彼[かれ]は私[わたし]の玩具[おもちゃ]です。", extEc: "他是我的玩具。" }, g: { p: "〜で遊[あそ]ぶ", m: "玩(遊戲/道具)", ej: "カードで遊[あそ]びます。", ec: "玩卡片。" } },
+            { id: 50, jp: "青[あお]い果実[かじつ]ですね", cn: "真是青澀的果實呢", v: { w: "果実[かじつ]", m: "果實", ej: "木[き]から果実[かじつ]が落[お]ちました。", ec: "果實從樹上掉下來了。", extW: "成熟[せいじゅく]", extM: "成熟", extEj: "彼[かれ]が成熟[せいじゅく]するのを待[ま]ちます。", extEc: "等他成熟。" }, g: { p: "形容詞＋名詞", m: "修飾名詞", ej: "赤[あか]いリンゴです。", ec: "是紅蘋果。" } },
+            { id: 51, jp: "まだ死[し]なないでください", cn: "請不要現在死掉(還別死)", v: { w: "死[し]ぬ", m: "死", ej: "花[はな]が死[し]にました。", ec: "花死了。", extW: "絶望[ぜつぼう]", extM: "絕望", extEj: "彼[かれ]に絶望[ぜつぼう]を与[あた]えます。", extEc: "給予他絕望。" }, g: { p: "まだ〜ないで", m: "還不要...", ej: "まだ終[お]わらないでください。", ec: "請還不要結束。" } },
+            { id: 52, jp: "マジックを見[み]せます", cn: "我變魔術給你看", v: { w: "見[み]せる", m: "給...看", ej: "手品[てじな]を見[み]せます。", ec: "表演戲法給你看。", extW: "奇術師[きじゅつし]", extM: "魔術師", extEj: "私[わたし]は奇術師[きじゅつし]です。", extEc: "我是個魔術師。" }, g: { p: "〜を見[み]せる", m: "展現...", ej: "力[ちから]を見[み]せます。", ec: "展現力量。" } },
+            { id: 53, jp: "ゴンは僕[ぼく]の獲物[えもの]です", cn: "小傑是我的獵物", v: { w: "獲物[えもの]", m: "獵物", ej: "獲物[えもの]を狙[ねら]います。", ec: "瞄準獵物。", extW: "標的[ひょうてき]", extM: "標靶、目標", extEj: "次[つぎ]の標的[ひょうてき]を決[き]めました。", extEc: "決定了下一個目標。" }, g: { p: "AはBです", m: "A是B", ej: "彼[かれ]は敵[てき]です。", ec: "他是敵人。" } },
+            { id: 54, jp: "バンジーガムは伸[の]びます", cn: "伸縮自在的愛(口香糖)會伸長", v: { w: "伸[の]びる", m: "伸長", ej: "ゴムが伸[の]びます。", ec: "橡皮筋伸長。", extW: "粘着[ねんちゃく]", extM: "黏著", extEj: "ガムが壁[かべ]に粘着[ねんちゃく]します。", extEc: "口香糖黏在牆上。" }, g: { p: "動詞ます", m: "描述性質", ej: "ガムはくっつきます。", ec: "口香糖會黏住。" } },
+            { id: 55, jp: "負[ま]けるのも楽[たの]しいです", cn: "輸也很有趣", v: { w: "負[ま]ける", m: "輸", ej: "試合[しあい]に負[ま]けました。", ec: "輸了比賽。", extW: "敗北[はいぼく]", extM: "敗北", extEj: "敗北[はいぼく]から学[まな]びます。", extEc: "從敗北中學習。" }, g: { p: "動詞る＋の", m: "將動作名詞化", ej: "戦[たたか]うのは好[す]きです。", ec: "我喜歡戰鬥。" } },
+            { id: 56, jp: "奇術師[きじゅつし]と呼[よ]んでください", cn: "請叫我魔術師", v: { w: "呼[よ]ぶ", m: "叫、稱呼", ej: "名前[なまえ]を呼[よ]びます。", ec: "叫名字。", extW: "正体[しょうたい]", extM: "真面目", extEj: "彼[かれ]の正体[しょうたい]は不明[ふめい]です。", extEc: "他的真面目不明。" }, g: { p: "〜と呼[よ]ぶ", m: "稱呼為...", ej: "ヒソカと呼[よ]んでください。", ec: "請叫我西索。" } },
+
+            // 【梅路艾姆＆小麥篇：王、軍儀、毒、愛】
+            { id: 57, jp: "余[よ]の名前[なまえ]は何[なん]ですか", cn: "朕(我)的名字是什麼？", v: { w: "名前[なまえ]", m: "名字", ej: "名前[なまえ]を書[か]いてください。", ec: "請寫下名字。", extW: "称号[しょうごう]", extM: "稱號", extEj: "王[おう]という称号[しょうごう]を持[も]っています。", extEc: "擁有王這個稱號。" }, g: { p: "〜は何[なん]ですか", m: "是什麼？", ej: "君[きみ]の目的[もくてき]は何[なん]ですか。", ec: "你的目的是什麼？" } },
+            { id: 58, jp: "軍儀[ぐんぎ]をしましょう", cn: "來下軍儀吧", v: { w: "する", m: "做、玩(遊戲)", ej: "チェスをしましょう。", ec: "來下西洋棋吧。", extW: "対局[たいきょく]", extM: "對局", extEj: "もう一局[いっきょく]、対局[たいきょく]しましょう。", extEc: "再來下一局對局吧。" }, g: { p: "〜しましょう", m: "一起...吧", ej: "ゲームをしましょう。", ec: "一起玩遊戲吧。" } },
+            { id: 59, jp: "人間[にんげん]は弱[よわ]いです", cn: "人類很脆弱", v: { w: "人間[にんげん]", m: "人類", ej: "人間[にんげん]の命[いのち]は短[みじか]いです。", ec: "人類的生命很短暫。", extW: "家畜[かちく]", extM: "家畜", extEj: "人間[にんげん]を家畜[かちく]として扱[あつか]う。", extEc: "把人類當作家畜對待。" }, g: { p: "名詞は形容詞です", m: "描述特徵", ej: "蟻[あり]は強[つよ]いです。", ec: "螞蟻很強。" } },
+            { id: 60, jp: "コムギ、起[お]きてください", cn: "小麥，請醒醒", v: { w: "起[お]きる", m: "起床、醒來", ej: "朝[あさ]、早[はや]く起[お]きます。", ec: "早上很早起床。", extW: "意識[いしき]", extM: "意識", extEj: "彼女[かのじょ]は意識[いしき]を失[うしな]いました。", extEc: "她失去了意識。" }, g: { p: "〜てください", m: "請...", ej: "目[め]を開[あ]けてください。", ec: "請睜開眼睛。" } },
+            { id: 61, jp: "毒[どく]が回[まわ]りました", cn: "毒發作了", v: { w: "毒[どく]", m: "毒", ej: "毒[どく]を飲[の]みました。", ec: "喝了毒藥。", extW: "伝染[でんせん]", extM: "傳染", extEj: "この毒[どく]は伝染[でんせん]します。", extEc: "這個毒會傳染。" }, g: { p: "動詞ました", m: "動作已完成", ej: "体[からだ]が動[うご]かなくなりました。", ec: "身體變得無法動彈了。" } },
+            { id: 62, jp: "私[わたし]は幸[しあわ]せです", cn: "我很幸福", v: { w: "幸[しあわ]せ", m: "幸福", ej: "今[いま]、とても幸[しあわ]せです。", ec: "現在非常幸福。", extW: "感謝[かんしゃ]", extM: "感謝", extEj: "王[おう]に感謝[かんしゃ]しています。", extEc: "感謝王。" }, g: { p: "名詞/な形容詞です", m: "現在狀態", ej: "彼[かれ]は親切[しんせつ]です。", ec: "他很親切。" } },
+            { id: 63, jp: "ここにいますか", cn: "你在這裡嗎？", v: { w: "いる", m: "在(人/動物)", ej: "部屋[へや]に誰[だれ]かいますか。", ec: "房間裡有人嗎？", extW: "暗闇[くらやみ]", extM: "黑暗", extEj: "暗闇[くらやみ]の中[なか]で声[こえ]を聞[き]きます。", extEc: "在黑暗中聽見聲音。" }, g: { p: "場所にいますか", m: "在某處嗎", ej: "横[よこ]にいますか。", ec: "你在旁邊嗎？" } },
+            { id: 64, jp: "もう一度[いちど]打[う]ちましょう", cn: "我們再來下一局吧", v: { w: "打[う]ちます", m: "下(棋)、打", ej: "最後[さいご]の手[て]を打[う]ちます。", ec: "下出最後一步棋。", extW: "勝利[しょうり]", extM: "勝利", extEj: "次[つぎ]は勝利[しょうり]します。", extEc: "下次我會獲勝。" }, g: { p: "もう一度[いちど]", m: "再一次", ej: "もう一度[いちど]言[い]ってください。", ec: "請再說一次。" } },
+            { id: 65, jp: "王[おう]を守[まも]ります", cn: "守護王(蟻王)", v: { w: "王[おう]", m: "王", ej: "王[おう]に仕[つか]えます。", ec: "侍奉王。", extW: "護衛[ごえい]", extM: "護衛", extEj: "王[おう]の護衛[ごえい]を務[つと]めます。", extEc: "擔任王的護衛。" }, g: { p: "〜を守[まも]る", m: "守護...", ej: "国[くに]を守[まも]ります。", ec: "守護國家。" } },
+            { id: 66, jp: "暴力[ぼうりょく]より大切[たいせつ]なもの", cn: "比暴力更重要的東西", v: { w: "暴力[ぼうりょく]", m: "暴力", ej: "暴力[ぼうりょく]で支配[しはい]します。", ec: "用暴力支配。", extW: "対話[たいわ]", extM: "對話", extEj: "対話[たいわ]で解決[かいけつ]します。", extEc: "透過對話解決。" }, g: { p: "AよりB", m: "比起A，B更...", ej: "力[ちから]より心[こころ]が大切[たいせつ]です。", ec: "比起力量，心更重要。" } },
+            { id: 67, jp: "生[う]まれてきてよかった", cn: "能生下來真是太好了", v: { w: "生[う]まれる", m: "出生", ej: "元気[げんき]な赤[あか]ちゃんが生[う]まれました。", ec: "健康的寶寶出生了。", extW: "人生[じんせい]", extM: "人生", extEj: "これからの人生[じんせい]を楽[たの]しみます。", extEc: "享受今後的人生。" }, g: { p: "〜てよかった", m: "能...真是太好了", ej: "君[きみ]に出会[であ]えてよかった。", ec: "能遇見你真是太好了。" } },
+            { id: 68, jp: "おやすみなさい、メルエム", cn: "晚安，梅路艾姆", v: { w: "おやすみなさい", m: "晚安(睡前)", ej: "夜[よる]、おやすみなさいと言[い]います。", ec: "晚上睡前說晚安。", extW: "永遠[えいえん]", extM: "永遠", extEj: "永遠[えいえん]の眠[ねむ]りにつきます。", extEc: "陷入永遠的沉睡。" }, g: { p: "挨拶", m: "寒暄語", ej: "おはようございます。", ec: "早安。" } },
+
+            // 【金・富力士篇：冒險、道草、未知的世界】
+            { id: 69, jp: "道草[みちくさ]を楽[たの]しんでください", cn: "請享受繞路(的沿途風景)", v: { w: "道草[みちくさ]", m: "繞路、途中逗留", ej: "学校[がっこう]の帰[かえ]りに道草[みちくさ]をします。", ec: "放學回家時繞路玩耍。", extW: "過程[かてい]", extM: "過程", extEj: "結果[けっか]より過程[かてい]が大切[たいせつ]です。", extEc: "比起結果，過程更重要。" }, g: { p: "〜を楽[たの]しむ", m: "享受...", ej: "旅行[りょこう]を楽[たの]しんでください。", ec: "請享受旅行。" } },
+            { id: 70, jp: "欲[ほ]しいものより大切[たいせつ]です", cn: "比我想要的東西更重要", v: { w: "欲[ほ]しいもの", m: "想要的東西", ej: "欲[ほ]しいものを手[て]に入[い]れました。", ec: "得到了想要的東西。", extW: "財宝[ざいほう]", extM: "財寶", extEj: "遺跡[いせき]で財宝[ざいほう]を見[み]つけました。", extEc: "在遺跡找到了財寶。" }, g: { p: "AよりBが形容詞", m: "B比A更...", ej: "お金[かね]より仲間[なかま]が大切[たいせつ]です。", ec: "同伴比金錢更重要。" } },
+            { id: 71, jp: "外[そと]の世界[せかい]は広[ひろ]いです", cn: "外面的世界很寬廣(指暗黑大陸)", v: { w: "世界[せかい]", m: "世界", ej: "世界[せかい]中[じゅう]を旅行[りょこう]します。", ec: "在世界各地旅行。", extW: "暗黒大陸[あんこくたいりく]", extM: "暗黑大陸", extEj: "暗黒大陸[あんこくたいりく]は危険[きけん]です。", extEc: "暗黑大陸很危險。" }, g: { p: "名詞は形容詞です", m: "描述狀態", ej: "海[うみ]は広[ひろ]いです。", ec: "海很寬廣。" } },
+            { id: 72, jp: "ハンターの仕事[しごと]は面白[おもしろ]い", cn: "獵人的工作很有趣", v: { w: "仕事[しごと]", m: "工作", ej: "明日[あす]は仕事[しごと]が休[やす]みです。", ec: "明天工作休息。", extW: "任務[にんむ]", extM: "任務", extEj: "ハンターの任務[にんむ]を完了[かんりょう]しました。", extEc: "完成了獵人的任務。" }, g: { p: "形容詞 (常體)", m: "描述感受", ej: "この本[ほん]は面白[おもしろ]い。", ec: "這本書很有趣。" } },
+            { id: 73, jp: "遺跡[いせき]を探[さが]しています", cn: "我正在尋找遺跡", v: { w: "遺跡[いせき]", m: "遺跡", ej: "古[ふる]い遺跡[いせき]を発見[はっけん]しました。", ec: "發現了古老的遺跡。", extW: "発掘[はっくつ]", extM: "發掘", extEj: "化石[かせき]を発掘[はっくつ]します。", extEc: "發掘化石。" }, g: { p: "〜ている", m: "正在進行的動作", ej: "宝[たから]を探[さが]しています。", ec: "正在尋寶。" } },
+            { id: 74, jp: "仲間[なかま]を集[あつ]めます", cn: "我召集同伴", v: { w: "集[あつ]める", m: "收集、召集", ej: "カードを集[あつ]めています。", ec: "正在收集卡片。", extW: "募集[ぼしゅう]", extM: "招募", extEj: "新[あたら]しい仲間[なかま]を募集[ぼしゅう]します。", extEc: "招募新同伴。" }, g: { p: "〜を集[あつ]める", m: "收集/召集...", ej: "情報[じょうほう]を集[あつ]めます。", ec: "收集情報。" } },
+            { id: 75, jp: "ルールは自分[じぶん]で作[つく]ります", cn: "規則由我自己制定", v: { w: "自分[じぶん]", m: "自己", ej: "自分[じぶん]の道[みち]を進[すす]みます。", ec: "走自己的路。", extW: "勝手[かって]", extM: "任意、隨便", extEj: "勝手[かって]に行動[こうどう]しないでください。", extEc: "請不要隨便行動。" }, g: { p: "〜で作[つく]る", m: "由...製作/決定", ej: "自分[じぶん]の力[ちから]で勝[か]ちます。", ec: "靠自己的力量獲勝。" } },
+            { id: 76, jp: "ゴンを待[ま]っています", cn: "我在等小傑", v: { w: "待[ま]つ", m: "等", ej: "頂上[ちょうじょう]で待[ま]っています。", ec: "在山頂等。", extW: "再会[さいかい]", extM: "重逢", extEj: "息子[むすこ]との再会[さいかい]を果[は]たしました。", extEc: "實現了與兒子的重逢。" }, g: { p: "〜を待[ま]っている", m: "正在等...", ej: "彼[かれ]を待[ま]っています。", ec: "我正在等他。" } },
+            { id: 77, jp: "世界樹[せかいじゅ]に登[のぼ]ります", cn: "我要爬世界樹", v: { w: "登[のぼ]る", m: "爬、攀登", ej: "高[たか]い山[やま]に登[のぼ]ります。", ec: "爬上高山。", extW: "頂上[ちょうじょう]", extM: "山頂、頂點", extEj: "頂上[ちょうじょう]からの景色[けしき]は最高[さいこう]です。", extEc: "從頂點看去的景色最棒了。" }, g: { p: "場所に登[のぼ]る", m: "攀登(某處)", ej: "木[き]に登[のぼ]ります。", ec: "爬樹。" } },
+            { id: 78, jp: "新[あたら]しい冒険[ぼうけん]が始[はじ]まります", cn: "新的冒險要開始了", v: { w: "冒険[ぼうけん]", m: "冒險", ej: "未知[みち]の冒険[ぼうけん]に出[で]かけます。", ec: "出發前往未知的冒險。", extW: "探求心[たんきゅうしん]", extM: "探求心", extEj: "彼[かれ]の探求心[たんきゅうしん]は尽[つ]きません。", extEc: "他的探求心永不枯竭。" }, g: { p: "名詞が始[はじ]まる", m: "...開始了(自動詞)", ej: "試験[しけん]が始[はじ]まります。", ec: "考試要開始了。" } },
+            { id: 79, jp: "諦[あきら]めないでください", cn: "請不要放棄", v: { w: "諦[あきら]める", m: "放棄", ej: "夢[ゆめ]を諦[あきら]めません。", ec: "不會放棄夢想。", extW: "挑戦[ちょうせん]", extM: "挑戰", extEj: "難[むずか]しい壁[かべ]に挑戦[ちょうせん]します。", extEc: "挑戰困難的牆壁(難關)。" }, g: { p: "〜ないでください", m: "請不要...", ej: "泣[な]かないでください。", ec: "請不要哭。" } },
+            { id: 80, jp: "自分[じぶん]の道[みち]を信[しん]じてください", cn: "請相信自己的路", v: { w: "信[しん]じる", m: "相信", ej: "友達[ともだち]の言葉[ことば]を信[しん]じます。", ec: "相信朋友的話。", extW: "意志[いし]", extM: "意志", extEj: "強[つよ]い意志[いし]を持[も]って進[すす]みます。", extEc: "抱持強烈的意志前進。" }, g: { p: "〜を信[しん]じる", m: "相信...", ej: "未来[みらい]を信[しん]じます。", ec: "相信未來。" } }
+        ];
+
+        // 獵人相關 Emoji 池 (釣竿, 蜘蛛, 鎖鏈, 撲克牌, 螞蟻, 棋子, 樹, 閃電, 眼睛, 公事包)
+        const hunterEmojis = ["🎣", "🕷️", "⛓️", "🃏", "🐜", "♟️", "🌳", "⚡", "👁️", "💼"];
+
+        // 整理資料成每頁 2 句 -> 總共 40 頁 (共80句)
+        const pagesData = [];
+        for (let i = 0; i < sentences.length; i += 2) {
+            pagesData.push({
+                p: (i / 2) + 1,
+                s1: sentences[i],
+                s2: sentences[i+1],
+                bgEmojis: [
+                    hunterEmojis[i % hunterEmojis.length],
+                    hunterEmojis[(i + 1) % hunterEmojis.length],
+                    hunterEmojis[(i + 2) % hunterEmojis.length]
+                ]
+            });
+        }
+        const totalPages = pagesData.length; // 40 pages
+
+        // === 漢字[假名] -> Ruby 解析器 ===
+        const parseFurigana = (text) => {
+          if (!text) return text;
+          const regex = /([\u4e00-\u9fff々]+)\[([ぁ-んァ-ンa-zA-Z0-9]+)\]/g;
+          const elements = [];
+          let lastIndex = 0;
+          let match;
+
+          while ((match = regex.exec(text)) !== null) {
+            if (match.index > lastIndex) {
+              elements.push(<span key={`text-${lastIndex}`}>{text.substring(lastIndex, match.index)}</span>);
+            }
+            elements.push(
+              <ruby key={`ruby-${match.index}`} className="group relative px-[2px]">
+                {match[1]}
+                <rt className="text-[0.55em] text-gray-500 font-bold leading-none -translate-y-1">{match[2]}</rt>
+              </ruby>
+            );
+            lastIndex = regex.lastIndex;
+          }
+          if (lastIndex < text.length) {
+            elements.push(<span key={`text-${lastIndex}`}>{text.substring(lastIndex)}</span>);
+          }
+          return elements;
+        };
+
+        // === 封面元件 (Page 0) ===
+        const CoverPage = ({ onNext }) => (
+          <div className="a4-landscape flex flex-col items-center justify-center bg-green-50 border-[12px] border-green-400 relative page-flip-anim cursor-pointer" onClick={onNext}>
+            {/* Background Colorful Emojis */}
+            <div className="bg-emoji top-10 left-10 rotate-12" style={{opacity: 0.25, fontSize: '7rem'}}>🎣</div>
+            <div className="bg-emoji bottom-10 right-10 -rotate-12" style={{opacity: 0.25, fontSize: '7rem'}}>🕷️</div>
+            <div className="bg-emoji top-20 right-20" style={{opacity: 0.2, fontSize: '6rem'}}>⛓️</div>
+            <div className="bg-emoji bottom-20 left-20" style={{opacity: 0.2, fontSize: '6rem'}}>🃏</div>
+            <div className="bg-emoji top-1/3 left-1/4 rotate-45" style={{opacity: 0.15, fontSize: '5rem'}}>🐜</div>
+            <div className="bg-emoji bottom-1/3 right-1/4 -rotate-45" style={{opacity: 0.15, fontSize: '5rem'}}>🌳</div>
+
+            <div className="bg-white/95 p-16 rounded-[2.5rem] shadow-2xl backdrop-blur-md text-center border-4 border-yellow-400 z-10 w-4/5 relative">
+              <div className="absolute -top-10 -left-10 text-7xl rotate-[-15deg] drop-shadow-lg">⚡</div>
+              <div className="absolute -bottom-8 -right-8 text-7xl rotate-[15deg] drop-shadow-lg">👁️</div>
+              
+              <h2 className="text-3xl text-green-600 font-bold mb-6 tracking-widest bg-green-100 inline-block px-8 py-2.5 rounded-full">HUNTER×HUNTER 名言集</h2>
+              <h1 className="text-7xl font-black text-gray-800 mb-10 leading-tight drop-shadow-sm">
+                500金句<br/>
+                <span className="text-orange-500">獵人名言篇</span> 🎣✨
+              </h1>
+              <div className="inline-block bg-yellow-400 text-yellow-900 px-10 py-3.5 rounded-full text-3xl font-black shadow-lg border-2 border-yellow-500">
+                No.1 ～ No.80
+              </div>
+              <p className="mt-8 text-gray-600 font-bold text-xl">每頁 2 句 ＋ N4/N3 獵人情境單字補充</p>
+            </div>
+            
+            <div className="absolute bottom-6 right-10 text-green-500 text-2xl font-black animate-pulse">
+              點擊畫面翻開第一頁 ➡️
+            </div>
+          </div>
+        );
+
+        // === 金句卡片元件 (一頁兩句配置，加入延伸單字) ===
+        const SentenceCard = ({ data, theme }) => {
+            if (!data) return null;
+            // 給予卡片獵人風格的配色 (綠、藍、紅、紫)
+            const colors = {
+                1: { bg: 'bg-green-50', border: 'border-green-300', tag: 'bg-green-500', text: 'text-green-800', boxBorder: 'border-green-100', icon: 'bg-green-500' },
+                2: { bg: 'bg-blue-50', border: 'border-blue-300', tag: 'bg-blue-500', text: 'text-blue-800', boxBorder: 'border-blue-100', icon: 'bg-blue-500' },
+                3: { bg: 'bg-red-50', border: 'border-red-300', tag: 'bg-red-500', text: 'text-red-800', boxBorder: 'border-red-100', icon: 'bg-red-500' },
+                4: { bg: 'bg-purple-50', border: 'border-purple-300', tag: 'bg-purple-500', text: 'text-purple-800', boxBorder: 'border-purple-100', icon: 'bg-purple-500' }
+            };
+            const c = colors[theme];
+
+            return (
+              <div className={`flex-1 ${c.bg} rounded-3xl p-6 border-[3px] ${c.border} shadow-sm flex flex-col relative overflow-hidden`}>
+                <div className="flex justify-between items-start mb-4 z-10">
+                  <span className={`${c.tag} text-white text-xl px-5 py-2 rounded-full shadow-md font-black tracking-widest border border-white/50`}>
+                    No. {data.id}
+                  </span>
+                </div>
+                
+                {/* 標題句 */}
+                <div className="mb-4 px-2 z-10 text-center">
+                  <h3 className={`text-[1.8rem] font-black ${c.text} leading-tight`}>
+                    {parseFurigana(data.jp)}
+                  </h3>
+                  <p className="text-[1.25rem] text-gray-800 font-bold bg-white/90 py-2 px-6 rounded-2xl inline-block shadow-sm border border-gray-100 mt-3">
+                    {data.cn}
+                  </p>
+                </div>
+
+                {/* 延伸學習區 (單字 + 文法) */}
+                <div className="mt-auto flex flex-col gap-3 z-10">
+                    
+                    {/* 整合的單字卡 (原單字 + N4/N3延伸) */}
+                    <div className={`bg-white/85 p-4 rounded-2xl border-2 ${c.boxBorder} shadow-sm flex flex-col gap-3`}>
+                        {/* 原始單字 */}
+                        <div>
+                            <div className="flex items-center gap-3 mb-2">
+                                <span className={`${c.icon} text-white text-sm px-3 py-1 rounded-lg font-black`}>單字</span>
+                                <span className="font-black text-xl text-gray-800">{parseFurigana(data.v.w)}</span>
+                                <span className="text-gray-500 text-base font-bold">({data.v.m})</span>
+                            </div>
+                            <div className="pl-2 border-l-4 border-gray-200">
+                                <p className="text-[1.1rem] font-bold text-gray-800">{parseFurigana(data.v.ej)}</p>
+                                <p className="text-[1rem] text-gray-500 font-bold mt-0.5">{data.v.ec}</p>
+                            </div>
+                        </div>
+                        
+                        {/* 延伸補充 (N4-N3) */}
+                        <div className="border-t-[1.5px] border-gray-200/80 pt-3">
+                            <div className="flex items-center gap-3 mb-2">
+                                <span className={`bg-orange-400 text-white text-sm px-3 py-1 rounded-lg font-black`}>N4-N3 延伸</span>
+                                <span className="font-black text-xl text-orange-900">{parseFurigana(data.v.extW)}</span>
+                                <span className="text-gray-500 text-base font-bold">({data.v.extM})</span>
+                            </div>
+                            <div className="pl-2 border-l-4 border-orange-200">
+                                <p className="text-[1.1rem] font-bold text-gray-800">{parseFurigana(data.v.extEj)}</p>
+                                <p className="text-[1rem] text-gray-500 font-bold mt-0.5">{data.v.extEc}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 文法卡 */}
+                    <div className={`bg-white/85 p-4 rounded-2xl border-2 ${c.boxBorder} shadow-sm`}>
+                        <div className="flex items-center gap-3 mb-2">
+                            <span className={`${c.icon} text-white text-sm px-3 py-1 rounded-lg font-black`}>文法</span>
+                            <span className="font-black text-xl text-gray-800">{parseFurigana(data.g.p)}</span>
+                            <span className="text-gray-500 text-base font-bold">({data.g.m})</span>
+                        </div>
+                        <div className="pl-2 border-l-4 border-gray-200">
+                            <p className="text-[1.1rem] font-bold text-gray-800">{parseFurigana(data.g.ej)}</p>
+                            <p className="text-[1rem] text-gray-500 font-bold mt-0.5">{data.g.ec}</p>
+                        </div>
+                    </div>
+                </div>
+              </div>
+            );
+        };
+
+        // === 內容頁元件 ===
+        const ContentPage = ({ data }) => (
+          <div className="a4-landscape bg-white flex flex-col relative border-[6px] border-gray-100 page-flip-anim" key={`page-${data.p}`}>
+            {/* Background Emojis */}
+            {data.bgEmojis && data.bgEmojis.map((emoji, index) => (
+                <div key={index} className={`bg-emoji ${index === 0 ? 'top-8 left-8 rotate-12' : index === 1 ? 'bottom-8 right-8 -rotate-12' : 'top-1/2 left-1/2 opacity-[0.08]'}`} style={{fontSize: index===2?'14rem':'5rem', zIndex: 0}}>
+                    {emoji}
+                </div>
+            ))}
+
+            {/* Header */}
+            <div className="flex justify-between items-end border-b-[5px] border-green-300 pb-3 mb-5 shrink-0 z-10">
+              <h2 className="text-3xl font-black text-green-700 flex items-center bg-green-50 px-6 py-2 rounded-t-2xl">
+                <span className="text-4xl mr-3">🎣</span> 500金句：獵人名言篇
+              </h2>
+              <div className="text-green-800 font-black bg-green-200 px-6 py-2 rounded-full shadow-sm text-xl border-2 border-green-300">
+                Page {data.p} / {totalPages}
+              </div>
+            </div>
+
+            {/* Content: 2 Columns */}
+            <div className="flex gap-6 flex-1 z-10 h-full">
+              {data.s1 && <SentenceCard data={data.s1} theme={(data.p % 2 === 1) ? 1 : 3} />}
+              {data.s2 && <SentenceCard data={data.s2} theme={(data.p % 2 === 1) ? 2 : 4} />}
+            </div>
+          </div>
+        );
+
+        // === 主程式 ===
+        function App() {
+          const [currentPage, setCurrentPage] = useState(0);
+
+          const handleNext = () => {
+              if (currentPage < totalPages) {
+                  setCurrentPage(prev => prev + 1);
+              }
+          };
+
+          const handlePrev = () => {
+              if (currentPage > 0) {
+                  setCurrentPage(prev => prev - 1);
+              }
+          };
+
+          return (
+            <div className="flex flex-col items-center w-full max-w-6xl">
+              
+              {/* 畫面展示區 */}
+              <div className="w-full relative">
+                  {currentPage === 0 ? (
+                      <CoverPage onNext={handleNext} />
+                  ) : (
+                      <ContentPage data={pagesData[currentPage - 1]} />
+                  )}
+              </div>
+
+              {/* 翻頁控制面板 */}
+              <div className="mt-10 flex items-center gap-8 bg-white px-8 py-4 rounded-full shadow-lg border-2 border-gray-200">
+                  <button 
+                      onClick={handlePrev} 
+                      disabled={currentPage === 0}
+                      className={`text-2xl font-black px-6 py-3 rounded-full transition-all duration-200 flex items-center gap-2
+                          ${currentPage === 0 ? 'bg-gray-100 text-gray-300 cursor-not-allowed' : 'bg-green-100 text-green-600 hover:bg-green-200 hover:scale-105 shadow-md'}`}
+                  >
+                      ⬅️ 上一頁
+                  </button>
+                  
+                  <div className="text-2xl font-black text-gray-500 w-32 text-center">
+                      {currentPage === 0 ? "封面" : `${currentPage} / ${totalPages}`}
+                  </div>
+
+                  <button 
+                      onClick={handleNext} 
+                      disabled={currentPage === totalPages}
+                      className={`text-2xl font-black px-6 py-3 rounded-full transition-all duration-200 flex items-center gap-2
+                          ${currentPage === totalPages ? 'bg-gray-100 text-gray-300 cursor-not-allowed' : 'bg-green-500 text-white hover:bg-green-600 hover:scale-105 shadow-md'}`}
+                  >
+                      下一頁 ➡️
+                  </button>
+              </div>
+              
+            </div>
+          );
+        }
+
+        // === 渲染至 DOM ===
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
